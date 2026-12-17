@@ -353,7 +353,8 @@ function fillOrderForm(o) {
 function renderOrders() {
   const list = document.getElementById('orders-list');
   if (!db.orders.length) { list.innerHTML = '<div class="empty">Заказов пока нет. Создайте первый на вкладке «Создать заказ».</div>'; return; }
-  const sorted = [...db.orders].sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''));
+  const group = s => (s === 'Новый' || s === 'В работе') ? 0 : 1;
+  const sorted = [...db.orders].sort((a, b) => group(a.status) - group(b.status) || (a.deadline || '').localeCompare(b.deadline || ''));
   list.innerHTML = sorted.map(o => {
     const total = (o.positions || []).reduce((s, p) => s + num(p.qty), 0);
     const cls = o.status === 'Новый' ? 'new' : (o.status === 'Готов' || o.status === 'Выдан' ? 'done' : '');
@@ -361,8 +362,8 @@ function renderOrders() {
       const fill = p.filling ? `, ${p.filling}` : '';
       return `${CHOC[p.choc]?.name || p.choc}${fill}: ${p.qty} шт.`;
     }).join('<br>');
-    const boxes = (o.boxes || []).map(b => `коробка ${b.size} × ${b.count}`).join(', ');
-    const bags = [o.bags?.bagS && `крафт м ${o.bags.bagS}`, o.bags?.bagL && `крафт б ${o.bags.bagL}`, o.bags?.cell && `целлофан ${o.bags.cell}`].filter(Boolean).join(', ');
+    const boxes = (o.boxes || []).map(b => `${b.count} на ${b.size}`).join(', ');
+    const bags = [o.bags?.bagS && `крафт маленький ${o.bags.bagS}`, o.bags?.bagL && `крафт большой ${o.bags.bagL}`, o.bags?.cell && `целлофан ${o.bags.cell}`].filter(Boolean).join(', ');
     return `
     <div class="order">
       <div class="order-head">
@@ -398,8 +399,8 @@ function renderTodo() {
   const sorted = [...active].sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''));
   const rows = [];
   sorted.forEach(o => {
-    const boxes = (o.boxes || []).map(b => `${b.size} × ${b.count}`).join(', ') || '—';
-    const bags = [o.bags?.bagS && `крафт м ${o.bags.bagS}`, o.bags?.bagL && `крафт б ${o.bags.bagL}`, o.bags?.cell && `целлофан ${o.bags.cell}`].filter(Boolean).join(', ') || '—';
+    const boxes = (o.boxes || []).map(b => `${b.count} на ${b.size}`).join(', ') || '—';
+    const bags = [o.bags?.bagS && `крафт маленький ${o.bags.bagS}`, o.bags?.bagL && `крафт большой ${o.bags.bagL}`, o.bags?.cell && `целлофан ${o.bags.cell}`].filter(Boolean).join(', ') || '—';
     (o.positions || []).forEach((p, i) => {
       rows.push(`
         <tr class="${i === 0 ? 'first' : ''}">
