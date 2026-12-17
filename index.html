@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Бомбочки — заказы и склад</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#8a8a8a; --line:#e8e8e8; --bg:#fafafa; --accent:#5c3928; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 18px 80px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: 13px; }
+  nav { display:flex; gap:6px; flex-wrap:wrap; margin-bottom: 24px; }
+  nav button { background:none; border:1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor:pointer; color: var(--muted); font: inherit; }
+  nav button.on { color:#fff; background: var(--accent); border-color: var(--accent); }
+  section { display:none; }
+  section.on { display:block; }
+  .card { background:#fff; border:1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .card h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  label { display:block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea { width:100%; padding: 9px 10px; border:1px solid var(--line); border-radius: 9px; font: inherit; background:#fff; color: var(--ink); }
+  textarea { min-height: 60px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .row { display:grid; grid-template-columns: 1.6fr 1.6fr 0.8fr 40px; gap: 8px; align-items:end; margin-top: 8px; }
+  .boxrow { display:grid; grid-template-columns: 1fr 1fr 40px; gap: 8px; align-items:end; margin-top: 8px; }
+  .btn { background: var(--accent); color:#fff; border:0; border-radius: 9px; padding: 9px 16px; cursor:pointer; font: inherit; }
+  .btn.ghost { background:#fff; color: var(--ink); border:1px solid var(--line); }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+  .btn.danger { background:#fff; color:#b3261e; border:1px solid #f0c4c0; }
+  .actions { display:flex; gap:8px; margin-top: 14px; flex-wrap: wrap; }
+  .order { border:1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; background:#fff; }
+  .order-head { display:flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items:center; }
+  .order-title { font-weight: 600; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .note { color:#5c3928; font-size: 13px; margin-top: 6px; background:#fbf6f2; padding: 6px 10px; border-radius: 8px; }
+  .pill { display:inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; border:1px solid var(--line); color: var(--muted); }
+  .pill.new { color:#2d6a4f; border-color:#b7e4c7; background:#f1faf4; }
+  .pill.done { color:#555; background:#f3f3f3; }
+  .pos { font-size: 13px; color: #444; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+  table { width:100%; border-collapse: collapse; background:#fff; border:1px solid var(--line); border-radius: 12px; overflow:hidden; }
+  th, td { text-align:left; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; background:#fcfcfc; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  tr.need td { font-weight: 600; }
+  tr.first td { border-top: 2px solid var(--line); }
+  .big { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:12px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .stat .lbl { color: var(--muted); font-size: 12px; }
+  .empty { color: var(--muted); padding: 24px 4px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .sect-title { font-size: 13px; color: var(--ink); font-weight: 600; margin: 18px 0 2px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr 1fr; } .row .del { grid-column: span 2; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Бомбочки</h1>
+  <p class="sub">Заказы, покупки и что докупить. Данные сохраняются в этом браузере.</p>
+
+  <nav>
+    <button data-tab="new" class="on">Создать заказ</button>
+    <button data-tab="orders">Заказы</button>
+    <button data-tab="todo">Что сделать</button>
+    <button data-tab="buy">Покупки</button>
+    <button data-tab="need">Что купить</button>
+    <button data-tab="stats">Итоги</button>
+    <button data-tab="data">Данные</button>
+  </nav>
+
+  <!-- СОЗДАТЬ ЗАКАЗ -->
+  <section id="tab-new" class="on">
+    <div class="card">
+      <h2 id="order-form-title">Новый заказ</h2>
+      <input type="hidden" id="o-id">
+      <div class="grid">
+        <div><label>Дата заказа</label><input type="date" id="o-date"></div>
+        <div><label>Срок выдачи</label><input type="date" id="o-deadline"></div>
+        <div><label>Клиент</label><input id="o-client" placeholder="Имя"></div>
+        <div><label>Статус</label>
+          <select id="o-status">
+            <option value="Новый">Новый</option>
+            <option value="В работе">В работе</option>
+            <option value="Готов">Готов</option>
+            <option value="Выдан">Выдан</option>
+          </select></div>
+        <div><label>Оплата</label>
+          <select id="o-paid">
+            <option value="Нет">Нет</option>
+            <option value="Аванс">Аванс (50%)</option>
+            <option value="Да">Да</option>
+          </select></div>
+        <div><label>Сумма, BYN</label><input type="number" step="0.01" id="o-sum"></div>
+      </div>
+
+      <div class="sect-title">Бомбочки</div>
+      <div class="hint" style="margin:0 0 4px">Одна строка на каждый вид бомбочек.</div>
+      <div id="positions"></div>
+      <div class="actions"><button class="btn ghost small" id="add-pos">+ вид бомбочек</button></div>
+
+      <div class="sect-title">Коробки на весь заказ</div>
+      <div class="hint" style="margin:0 0 4px">Например: коробка 3 шт × 2 (два набора по три бомбочки). Если коробок нет — оставьте пустым.</div>
+      <div id="boxes"></div>
+      <div class="actions"><button class="btn ghost small" id="add-box">+ коробка</button></div>
+
+      <div class="sect-title">Пакеты на весь заказ (шт)</div>
+      <div class="grid" style="margin-top:6px">
+        <div><label>Крафт маленький</label><input type="number" min="0" id="o-bagS" value="0"></div>
+        <div><label>Крафт большой</label><input type="number" min="0" id="o-bagL" value="0"></div>
+        <div><label>Целлофан</label><input type="number" min="0" id="o-cell" value="0"></div>
+      </div>
+
+      <div style="margin-top:14px"><label>Примечание к заказу</label><textarea id="o-note" placeholder="Например: без подарочной открытки, подарить до 14:00"></textarea></div>
+
+      <div class="actions">
+        <button class="btn" id="save-order">Сохранить заказ</button>
+        <button class="btn ghost" id="clear-order">Очистить</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ЗАКАЗЫ -->
+  <section id="tab-orders">
+    <div id="orders-list"></div>
+  </section>
+
+  <!-- ЧТО СДЕЛАТЬ -->
+  <section id="tab-todo">
+    <div class="card">
+      <h2>Что сделать</h2>
+      <div class="hint" style="margin:0 0 12px">Заказы в статусе «Новый» и «В работе», по сроку выдачи. Каждая строка — один вид бомбочек.</div>
+      <div id="todo-table"></div>
+    </div>
+  </section>
+
+  <!-- ПОКУПКИ -->
+  <section id="tab-buy">
+    <div class="card">
+      <h2>Новая покупка</h2>
+      <div class="grid">
+        <div><label>Дата</label><input type="date" id="p-date"></div>
+        <div><label>Материал</label>
+          <select id="p-mat"></select></div>
+        <div><label>Количество</label><input type="number" min="0" step="1" id="p-qty"></div>
+        <div><label>Цена за покупку, BYN</label><input type="number" min="0" step="0.01" id="p-price"></div>
+      </div>
+      <div class="hint">Шоколад, какао, маршмеллоу — граммы. Лента — рулоны (23 м). Коробки, пакеты, контейнер — штуки.</div>
+      <div class="actions"><button class="btn" id="save-buy">Добавить</button></div>
+    </div>
+    <div id="buy-list"></div>
+  </section>
+
+  <!-- ЧТО КУПИТЬ -->
+  <section id="tab-need">
+    <div class="card">
+      <h2>Что нужно докупить</h2>
+      <div class="hint" style="margin:0 0 12px">Учитывает покупки, уже выданные заказы («Готов» и «Выдан») и новые заказы («Новый»).</div>
+      <div id="need-table"></div>
+    </div>
+  </section>
+
+  <!-- ИТОГИ -->
+  <section id="tab-stats">
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <!-- ДАННЫЕ -->
+  <section id="tab-data">
+    <div class="card">
+      <h2>Сохранить и перенести</h2>
+      <div class="actions">
+        <button class="btn" id="export">Скачать данные (JSON)</button>
+        <label class="btn ghost" style="display:inline-block;cursor:pointer">
+          Загрузить из файла<input type="file" id="import" accept="application/json" style="display:none">
+        </label>
+        <button class="btn danger" id="reset">Очистить всё</button>
+      </div>
+      <div class="hint">Данные лежат в этом браузере. Чтобы не потерять, периодически скачивайте файл.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+// ---- Справочники ----
+const CHOC = {
+  milk:  { name: 'Молочный шоколад', g: 40, mat: 'milk' },
+  white: { name: 'Белый шоколад',    g: 45, mat: 'white' },
+  pink:  { name: 'Розовый шоколад',  g: 45, mat: 'white' }
+};
+const FILLINGS = ['Какао и маршмеллоу', 'Какао', 'Маршмеллоу', 'Маршмеллоу двухцв', 'Кофе и маршмеллоу'];
+const BOX_SIZES = ['1', '2', '3', '4', '6', '9', 'Контейнер'];
+const BOX_CM = { '1': 115, '2': 130, '3': 145, '4': 145, '6': 165, '9': 170, 'Контейнер': 75 };
+const RIBBON_ROLL_M = 23;
+
+const MATERIALS = [
+  { key: 'white', name: 'Шоколад белый',         unit: 'г',  min: 200 },
+  { key: 'milk',  name: 'Шоколад молочный',      unit: 'г',  min: 200 },
+  { key: 'cocoa', name: 'Какао',                 unit: 'г',  min: 25 },
+  { key: 'marsh', name: 'Маршмеллоу',            unit: 'г',  min: 25 },
+  { key: 'marshTwo', name: 'Маршмеллоу двухцв',  unit: 'г',  min: 0 },
+  { key: 'bagS',  name: 'Пакет крафт маленький', unit: 'шт', min: 0 },
+  { key: 'bagL',  name: 'Пакет крафт большой',   unit: 'шт', min: 0 },
+  { key: 'cell',  name: 'Пакет целлофан',        unit: 'шт', min: 0 },
+  { key: 'ribbon',name: 'Лента',                 unit: 'м',  min: 0 },
+  { key: 'box1',  name: 'Коробка 1 шт',          unit: 'шт', min: 0 },
+  { key: 'box2',  name: 'Коробка 2 шт',          unit: 'шт', min: 0 },
+  { key: 'box3',  name: 'Коробка 3 шт',          unit: 'шт', min: 0 },
+  { key: 'box4',  name: 'Коробка 4 шт',          unit: 'шт', min: 0 },
+  { key: 'box6',  name: 'Коробка 6 шт',          unit: 'шт', min: 0 },
+  { key: 'box9',  name: 'Коробка 9 шт',          unit: 'шт', min: 0 },
+  { key: 'container', name: 'Контейнер (1 шт)',  unit: 'шт', min: 0 }
+];
+const MAT_BY_KEY = Object.fromEntries(MATERIALS.map(m => [m.key, m]));
+const boxKey = size => size === 'Контейнер' ? 'container' : 'box' + size;
+
+// ---- Хранилище ----
+const KEY = 'bombochki-v3';
+let db = load();
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || { orders: [], purchases: [] }; }
+  catch (e) { return { orders: [], purchases: [] }; }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// ---- Расчёты ----
+const num = v => Number(v) || 0;
+function fmt(n) { return (Math.round(n * 100) / 100).toLocaleString('ru-RU'); }
+
+function needsFor(orders, statuses) {
+  const out = {};
+  MATERIALS.forEach(m => out[m.key] = 0);
+  orders.filter(o => statuses.includes(o.status)).forEach(o => {
+    (o.positions || []).forEach(p => {
+      const q = num(p.qty);
+      const c = CHOC[p.choc];
+      if (c) out[c.mat] += q * c.g;
+      if (p.filling === 'Какао' || p.filling === 'Какао и маршмеллоу') out.cocoa += q * 5;
+      if (p.filling === 'Маршмеллоу' || p.filling === 'Какао и маршмеллоу' || p.filling === 'Кофе и маршмеллоу') out.marsh += q * 5;
+      if (p.filling === 'Маршмеллоу двухцв') out.marshTwo += q * 5;
+    });
+    (o.boxes || []).forEach(b => {
+      const n = num(b.count);
+      out[boxKey(b.size)] += n;
+      out.ribbon += n * BOX_CM[b.size] / 100;
+    });
+    out.bagS += num(o.bags && o.bags.bagS);
+    out.bagL += num(o.bags && o.bags.bagL);
+    out.cell += num(o.bags && o.bags.cell);
+  });
+  return out;
+}
+
+function boughtFor(purchases) {
+  const out = {};
+  MATERIALS.forEach(m => out[m.key] = 0);
+  purchases.forEach(p => {
+    if (!(p.mat in out)) return;
+    const q = num(p.qty);
+    out[p.mat] += (p.mat === 'ribbon') ? q * RIBBON_ROLL_M : q;
+  });
+  return out;
+}
+
+function stockTable() {
+  const bought = boughtFor(db.purchases);
+  const used = needsFor(db.orders, ['Готов', 'Выдан']);
+  const need = needsFor(db.orders, ['Новый', 'В работе']);
+  return MATERIALS.map(m => {
+    const b = bought[m.key], u = used[m.key], n = need[m.key];
+    const remain = b - u - n;
+    const buy = Math.max(0, m.min - remain);
+    return { ...m, bought: b, used: u, need: n, remain, buy };
+  });
+}
+
+// ---- Формы заказа ----
+const posRowHTML = (p = {}) => `
+<div class="row">
+  <div><label>Шоколад</label>
+    <select class="p-choc">${Object.entries(CHOC).map(([k, v]) => `<option value="${k}" ${p.choc === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div>
+  <div><label>Наполнение</label>
+    <select class="p-fill"><option value="">—</option>${FILLINGS.map(f => `<option ${p.filling === f ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
+  <div><label>Бомбочек, шт</label><input type="number" min="0" class="p-qty" value="${p.qty ?? 1}"></div>
+  <button class="btn ghost small del" type="button" title="Удалить">×</button>
+</div>`;
+
+const boxRowHTML = (b = {}) => `
+<div class="boxrow">
+  <div><label>Размер коробки</label>
+    <select class="b-size">${BOX_SIZES.map(s => `<option ${b.size === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+  <div><label>Сколько коробок</label><input type="number" min="0" class="b-count" value="${b.count ?? 1}"></div>
+  <button class="btn ghost small del" type="button" title="Удалить">×</button>
+</div>`;
+
+function addRow(containerId, html, rowClass) {
+  const wrap = document.getElementById(containerId);
+  wrap.insertAdjacentHTML('beforeend', html);
+  wrap.lastElementChild.querySelector('.del').onclick = e => e.target.closest('.' + rowClass).remove();
+}
+
+function readOrderForm() {
+  const positions = [...document.querySelectorAll('#positions .row')].map(r => ({
+    choc: r.querySelector('.p-choc').value,
+    filling: r.querySelector('.p-fill').value,
+    qty: num(r.querySelector('.p-qty').value)
+  })).filter(p => p.qty > 0);
+  const boxes = [...document.querySelectorAll('#boxes .boxrow')].map(r => ({
+    size: r.querySelector('.b-size').value,
+    count: num(r.querySelector('.b-count').value)
+  })).filter(b => b.count > 0);
+  return {
+    id: document.getElementById('o-id').value || uid(),
+    date: document.getElementById('o-date').value,
+    deadline: document.getElementById('o-deadline').value,
+    client: document.getElementById('o-client').value.trim(),
+    status: document.getElementById('o-status').value,
+    paid: document.getElementById('o-paid').value,
+    sum: num(document.getElementById('o-sum').value),
+    note: document.getElementById('o-note').value.trim(),
+    bags: {
+      bagS: num(document.getElementById('o-bagS').value),
+      bagL: num(document.getElementById('o-bagL').value),
+      cell: num(document.getElementById('o-cell').value)
+    },
+    positions,
+    boxes
+  };
+}
+
+function fillOrderForm(o) {
+  document.getElementById('order-form-title').textContent = o ? 'Редактирование заказа' : 'Новый заказ';
+  document.getElementById('o-id').value = o?.id || '';
+  document.getElementById('o-date').value = o?.date || new Date().toISOString().slice(0, 10);
+  document.getElementById('o-deadline').value = o?.deadline || '';
+  document.getElementById('o-client').value = o?.client || '';
+  document.getElementById('o-status').value = o?.status || 'Новый';
+  document.getElementById('o-paid').value = o?.paid || 'Нет';
+  document.getElementById('o-sum').value = o?.sum ?? '';
+  document.getElementById('o-note').value = o?.note || '';
+  document.getElementById('o-bagS').value = o?.bags?.bagS ?? 0;
+  document.getElementById('o-bagL').value = o?.bags?.bagL ?? 0;
+  document.getElementById('o-cell').value = o?.bags?.cell ?? 0;
+  document.getElementById('positions').innerHTML = '';
+  document.getElementById('boxes').innerHTML = '';
+  (o?.positions?.length ? o.positions : [{}]).forEach(p => addRow('positions', posRowHTML(p), 'row'));
+  (o?.boxes?.length ? o.boxes : []).forEach(b => addRow('boxes', boxRowHTML(b), 'boxrow'));
+}
+
+// ---- Список заказов ----
+function renderOrders() {
+  const list = document.getElementById('orders-list');
+  if (!db.orders.length) { list.innerHTML = '<div class="empty">Заказов пока нет. Создайте первый на вкладке «Создать заказ».</div>'; return; }
+  const sorted = [...db.orders].sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''));
+  list.innerHTML = sorted.map(o => {
+    const total = (o.positions || []).reduce((s, p) => s + num(p.qty), 0);
+    const cls = o.status === 'Новый' ? 'new' : (o.status === 'Готов' || o.status === 'Выдан' ? 'done' : '');
+    const pos = (o.positions || []).map(p => {
+      const fill = p.filling ? `, ${p.filling}` : '';
+      return `${CHOC[p.choc]?.name || p.choc}${fill}: ${p.qty} шт.`;
+    }).join('<br>');
+    const boxes = (o.boxes || []).map(b => `коробка ${b.size} × ${b.count}`).join(', ');
+    const bags = [o.bags?.bagS && `крафт м ${o.bags.bagS}`, o.bags?.bagL && `крафт б ${o.bags.bagL}`, o.bags?.cell && `целлофан ${o.bags.cell}`].filter(Boolean).join(', ');
+    return `
+    <div class="order">
+      <div class="order-head">
+        <div>
+          <div class="order-title">${o.client || 'Без имени'} <span class="pill ${cls}">${o.status}</span> <span class="pill">оплата: ${o.paid}</span></div>
+          <div class="meta">заказ ${o.date || '—'} · срок ${o.deadline || '—'} · ${total} бомб. · ${fmt(o.sum)} BYN</div>
+        </div>
+        <div class="actions" style="margin:0">
+          <button class="btn ghost small" data-edit="${o.id}">Изменить</button>
+          <button class="btn danger small" data-del="${o.id}">Удалить</button>
+        </div>
+      </div>
+      <div class="pos">${pos || 'нет бомбочек'}${boxes ? `<br>Коробки: ${boxes}` : ''}${bags ? `<br>Пакеты: ${bags}` : ''}</div>
+      ${o.note ? `<div class="note">${o.note}</div>` : ''}
+    </div>`;
+  }).join('');
+  list.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+    fillOrderForm(db.orders.find(x => x.id === b.dataset.edit));
+    showTab('new');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    if (!confirm('Удалить заказ?')) return;
+    db.orders = db.orders.filter(x => x.id !== b.dataset.del);
+    save(); renderAll();
+  });
+}
+
+// ---- Что сделать ----
+function renderTodo() {
+  const active = db.orders.filter(o => o.status === 'Новый' || o.status === 'В работе');
+  if (!active.length) { document.getElementById('todo-table').innerHTML = '<div class="empty">Активных заказов нет.</div>'; return; }
+  const sorted = [...active].sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''));
+  const rows = [];
+  sorted.forEach(o => {
+    const boxes = (o.boxes || []).map(b => `${b.size} × ${b.count}`).join(', ') || '—';
+    const bags = [o.bags?.bagS && `крафт м ${o.bags.bagS}`, o.bags?.bagL && `крафт б ${o.bags.bagL}`, o.bags?.cell && `целлофан ${o.bags.cell}`].filter(Boolean).join(', ') || '—';
+    (o.positions || []).forEach((p, i) => {
+      rows.push(`
+        <tr class="${i === 0 ? 'first' : ''}">
+          <td>${i === 0 ? (o.deadline || '—') : ''}</td>
+          <td>${i === 0 ? (o.client || '') : ''}</td>
+          <td>${i === 0 ? `<span class="pill ${o.status === 'Новый' ? 'new' : ''}">${o.status}</span>` : ''}</td>
+          <td>${CHOC[p.choc]?.name || p.choc}</td>
+          <td>${p.filling || '—'}</td>
+          <td class="num">${p.qty}</td>
+          <td>${i === 0 ? boxes : ''}</td>
+          <td>${i === 0 ? bags : ''}</td>
+          <td>${i === 0 && o.note ? o.note : ''}</td>
+        </tr>`);
+    });
+  });
+  document.getElementById('todo-table').innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Срок</th><th>Клиент</th><th>Статус</th><th>Шоколад</th><th>Наполнение</th><th class="num">Шт</th><th>Коробки</th><th>Пакеты</th><th>Примечание</th>
+      </tr></thead>
+      <tbody>${rows.join('')}</tbody>
+    </table>`;
+}
+
+// ---- Покупки ----
+function renderBuy() {
+  const sel = document.getElementById('p-mat');
+  if (!sel.options.length) sel.innerHTML = MATERIALS.map(m => `<option value="${m.key}">${m.name} (${m.unit === 'м' ? 'рулоны' : m.unit})</option>`).join('');
+  const list = document.getElementById('buy-list');
+  if (!db.purchases.length) { list.innerHTML = '<div class="empty">Покупок пока нет.</div>'; return; }
+  const rows = [...db.purchases].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(p => `
+    <tr>
+      <td>${p.date || ''}</td>
+      <td>${MAT_BY_KEY[p.mat]?.name || p.mat}</td>
+      <td class="num">${p.qty}</td>
+      <td class="num">${fmt(num(p.price))}</td>
+      <td style="text-align:right"><button class="btn danger small" data-pdel="${p.id}">×</button></td>
+    </tr>`).join('');
+  list.innerHTML = `<table><thead><tr><th>Дата</th><th>Материал</th><th class="num">Кол-во</th><th class="num">Цена, BYN</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  list.querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => {
+    db.purchases = db.purchases.filter(x => x.id !== b.dataset.pdel);
+    save(); renderAll();
+  });
+}
+
+// ---- Что купить ----
+function renderNeed() {
+  const rows = stockTable().map(r => `
+    <tr class="${r.buy > 0 ? 'need' : ''}">
+      <td>${r.name}</td>
+      <td class="num">${fmt(r.bought)} ${r.unit}</td>
+      <td class="num">${fmt(r.used)}</td>
+      <td class="num">${fmt(r.need)}</td>
+      <td class="num">${fmt(r.remain)}</td>
+      <td class="num">${fmt(r.min)}</td>
+      <td class="num">${r.buy > 0 ? fmt(Math.ceil(r.buy * 100) / 100) + ' ' + r.unit : '—'}</td>
+    </tr>`).join('');
+  document.getElementById('need-table').innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Материал</th><th class="num">Куплено</th><th class="num">Использовано</th>
+        <th class="num">Нужно (активные)</th><th class="num">Остаток</th><th class="num">Минимум</th><th class="num">Докупить</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// ---- Итоги ----
+function renderStats() {
+  const revenue = db.orders.reduce((s, o) => s + num(o.sum), 0);
+  const paid = db.orders.reduce((s, o) => s + (o.paid === 'Да' ? num(o.sum) : o.paid === 'Аванс' ? num(o.sum) / 2 : 0), 0);
+  const spent = db.purchases.reduce((s, p) => s + num(p.price), 0);
+  const open = db.orders.filter(o => o.status !== 'Выдан' && o.status !== 'Готов').length;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="lbl">Заказано всего</div><div class="big">${fmt(revenue)} BYN</div></div>
+    <div class="stat"><div class="lbl">Оплачено</div><div class="big">${fmt(paid)} BYN</div></div>
+    <div class="stat"><div class="lbl">Ждёт оплаты</div><div class="big">${fmt(revenue - paid)} BYN</div></div>
+    <div class="stat"><div class="lbl">Потрачено на покупки</div><div class="big">${fmt(spent)} BYN</div></div>
+    <div class="stat"><div class="lbl">Оплачено минус покупки</div><div class="big">${fmt(paid - spent)} BYN</div></div>
+    <div class="stat"><div class="lbl">Заказов в работе</div><div class="big">${open}</div></div>`;
+}
+
+// ---- Данные ----
+document.getElementById('export').onclick = () => {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bombochki-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+};
+document.getElementById('import').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data.orders) || !Array.isArray(data.purchases)) throw new Error();
+      db = data; save(); renderAll(); alert('Данные загружены');
+    } catch (err) { alert('Файл не подходит'); }
+  };
+  reader.readAsText(f);
+};
+document.getElementById('reset').onclick = () => {
+  if (!confirm('Удалить все заказы и покупки?')) return;
+  db = { orders: [], purchases: [] }; save(); renderAll();
+};
+
+// ---- Кнопки ----
+document.getElementById('add-pos').onclick = () => addRow('positions', posRowHTML({}), 'row');
+document.getElementById('add-box').onclick = () => addRow('boxes', boxRowHTML({}), 'boxrow');
+document.getElementById('clear-order').onclick = () => fillOrderForm(null);
+document.getElementById('save-order').onclick = () => {
+  const o = readOrderForm();
+  if (!o.client) { alert('Укажите клиента'); return; }
+  if (!o.positions.length) { alert('Добавьте хотя бы один вид бомбочек'); return; }
+  const i = db.orders.findIndex(x => x.id === o.id);
+  if (i >= 0) db.orders[i] = o; else db.orders.push(o);
+  save(); fillOrderForm(null); renderAll();
+  showTab('orders');
+};
+document.getElementById('save-buy').onclick = () => {
+  const qty = num(document.getElementById('p-qty').value);
+  if (!qty) { alert('Укажите количество'); return; }
+  db.purchases.push({
+    id: uid(),
+    date: document.getElementById('p-date').value || new Date().toISOString().slice(0, 10),
+    mat: document.getElementById('p-mat').value,
+    qty,
+    price: num(document.getElementById('p-price').value)
+  });
+  save();
+  document.getElementById('p-qty').value = '';
+  document.getElementById('p-price').value = '';
+  renderAll();
+};
+
+// ---- Вкладки ----
+function showTab(name) {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + name));
+  renderAll();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+function renderAll() { renderOrders(); renderTodo(); renderBuy(); renderNeed(); renderStats(); }
+
+// ---- Старт ----
+document.getElementById('p-date').value = new Date().toISOString().slice(0, 10);
+fillOrderForm(null);
+renderAll();
+</script>
+</body>
+</html>
