@@ -18,12 +18,15 @@
   section.on { display:block; }
   .card { background:#fff; border:1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
   .card h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
-  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 10px; }
+  .grid > * { min-width: 0; }
+  input[type=date] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; text-align: left; font-size: 15px; padding: 9px 10px; }
   label { display:block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   input, select, textarea { width:100%; padding: 9px 10px; border:1px solid var(--line); border-radius: 9px; font: inherit; background:#fff; color: var(--ink); }
   textarea { min-height: 60px; resize: vertical; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
-  .row { display:grid; grid-template-columns: 1.6fr 1.6fr 0.8fr 40px; gap: 8px; align-items:end; margin-top: 8px; }
+  .row { display:grid; grid-template-columns: 1.4fr 1.4fr 1.2fr 0.8fr 40px; gap: 8px; align-items:end; margin-top: 8px; }
+  .row > * { min-width: 0; }
   .boxrow { display:grid; grid-template-columns: 1fr 1fr 40px; gap: 8px; align-items:end; margin-top: 8px; }
   .btn { background: var(--accent); color:#fff; border:0; border-radius: 9px; padding: 9px 16px; cursor:pointer; font: inherit; }
   .btn.ghost { background:#fff; color: var(--ink); border:1px solid var(--line); }
@@ -112,7 +115,7 @@
         <div><label>Целлофан</label><input type="number" min="0" id="o-cell" value="0"></div>
       </div>
 
-      <div style="margin-top:14px"><label>Примечание к заказу</label><textarea id="o-note" placeholder="Например: без подарочной открытки, подарить до 14:00"></textarea></div>
+      <div style="margin-top:14px"><label>Примечание к заказу</label><textarea id="o-note" placeholder="Комментарий (необязательно)"></textarea></div>
 
       <div class="actions">
         <button class="btn" id="save-order">Сохранить заказ</button>
@@ -123,6 +126,7 @@
 
   <!-- ЗАКАЗЫ -->
   <section id="tab-orders">
+    <div class="card" style="padding:12px"><input id="search" placeholder="Поиск по имени клиента"></div>
     <div id="orders-list"></div>
   </section>
 
@@ -189,7 +193,8 @@ const CHOC = {
   white: { name: 'Белый шоколад',    g: 45, mat: 'white' },
   pink:  { name: 'Розовый шоколад',  g: 45, mat: 'white' }
 };
-const FILLINGS = ['Какао и маршмеллоу', 'Какао', 'Маршмеллоу', 'Маршмеллоу двухцв', 'Кофе и маршмеллоу'];
+const FILLINGS = ['Какао и маршмеллоу', 'Маршмеллоу', 'Какао', 'Маршмеллоу двухцв и какао', 'Маршмеллоу и кофе'];
+const DECORS = ['Новый год', 'Любое', 'Сердечки белые', 'Сердечки красные', 'Сердечки розовые', 'Сердечки чёрные', 'Сердечки микс', 'Карамель', 'Сублимир. малина', 'Raffaello', 'Кокос', 'Маршмеллоу', 'Ёлочки', 'Стандарт', 'Рисовые шарики', 'Снежинки', 'Воздушный рис'];
 const BOX_SIZES = ['1', '2', '3', '4', '6', '9', 'Контейнер'];
 const BOX_CM = { '1': 115, '2': 130, '3': 145, '4': 145, '6': 165, '9': 170, 'Контейнер': 75 };
 const RIBBON_ROLL_M = 23;
@@ -238,9 +243,9 @@ function needsFor(orders, statuses) {
       const q = num(p.qty);
       const c = CHOC[p.choc];
       if (c) out[c.mat] += q * c.g;
-      if (p.filling === 'Какао' || p.filling === 'Какао и маршмеллоу') out.cocoa += q * 5;
-      if (p.filling === 'Маршмеллоу' || p.filling === 'Какао и маршмеллоу' || p.filling === 'Кофе и маршмеллоу') out.marsh += q * 5;
-      if (p.filling === 'Маршмеллоу двухцв') out.marshTwo += q * 5;
+      if (['Какао и маршмеллоу', 'Какао', 'Маршмеллоу двухцв и какао'].includes(p.filling)) out.cocoa += q * 5;
+      if (['Какао и маршмеллоу', 'Маршмеллоу', 'Маршмеллоу и кофе'].includes(p.filling)) out.marsh += q * 5;
+      if (p.filling === 'Маршмеллоу двухцв и какао') out.marshTwo += q * 5;
     });
     (o.boxes || []).forEach(b => {
       const n = num(b.count);
@@ -284,6 +289,8 @@ const posRowHTML = (p = {}) => `
     <select class="p-choc">${Object.entries(CHOC).map(([k, v]) => `<option value="${k}" ${p.choc === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div>
   <div><label>Наполнение</label>
     <select class="p-fill"><option value="">—</option>${FILLINGS.map(f => `<option ${p.filling === f ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
+  <div><label>Украшение</label>
+    <select class="p-decor"><option value="">—</option>${DECORS.map(d => `<option ${p.decor === d ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
   <div><label>Бомбочек, шт</label><input type="number" min="0" class="p-qty" value="${p.qty ?? 1}"></div>
   <button class="btn ghost small del" type="button" title="Удалить">×</button>
 </div>`;
@@ -306,6 +313,7 @@ function readOrderForm() {
   const positions = [...document.querySelectorAll('#positions .row')].map(r => ({
     choc: r.querySelector('.p-choc').value,
     filling: r.querySelector('.p-fill').value,
+    decor: r.querySelector('.p-decor').value,
     qty: num(r.querySelector('.p-qty').value)
   })).filter(p => p.qty > 0);
   const boxes = [...document.querySelectorAll('#boxes .boxrow')].map(r => ({
@@ -355,12 +363,14 @@ function renderOrders() {
   const list = document.getElementById('orders-list');
   if (!db.orders.length) { list.innerHTML = '<div class="empty">Заказов пока нет. Создайте первый на вкладке «Создать заказ».</div>'; return; }
   const group = s => (s === 'Новый' || s === 'В работе') ? 0 : 1;
-  const sorted = [...db.orders].sort((a, b) => group(a.status) - group(b.status) || (a.deadline || '').localeCompare(b.deadline || ''));
+  const q = (document.getElementById('search')?.value || '').trim().toLowerCase();
+  const sorted = db.orders.filter(o => (o.client || '').toLowerCase().includes(q))
+    .sort((a, b) => group(a.status) - group(b.status) || (a.deadline || '').localeCompare(b.deadline || ''));
   list.innerHTML = sorted.map(o => {
     const total = (o.positions || []).reduce((s, p) => s + num(p.qty), 0);
     const cls = o.status === 'Новый' ? 'new' : (o.status === 'Готов' || o.status === 'Выдан' ? 'done' : '');
     const pos = (o.positions || []).map(p => {
-      const fill = p.filling ? `, ${p.filling}` : '';
+      const fill = (p.filling ? `, ${p.filling}` : '') + (p.decor ? `, украшение: ${p.decor}` : '');
       return `${CHOC[p.choc]?.name || p.choc}${fill}: ${p.qty} шт.`;
     }).join('<br>');
     const boxes = (o.boxes || []).map(b => `${b.count} на ${b.size}`).join(', ');
@@ -409,7 +419,7 @@ function renderTodo() {
           <td>${i === 0 ? (o.client || '') : ''}</td>
           <td>${i === 0 ? `<span class="pill ${o.status === 'Новый' ? 'new' : ''}">${o.status}</span>` : ''}</td>
           <td>${CHOC[p.choc]?.name || p.choc}</td>
-          <td>${p.filling || '—'}</td>
+          <td>${p.filling || '—'}${p.decor ? '<br>украш.: ' + p.decor : ''}</td>
           <td class="num">${p.qty}</td>
           <td>${i === 0 ? boxes : ''}</td>
           <td>${i === 0 ? bags : ''}</td>
@@ -514,6 +524,7 @@ document.getElementById('reset').onclick = () => {
 document.getElementById('add-pos').onclick = () => addRow('positions', posRowHTML({}), 'row');
 document.getElementById('add-box').onclick = () => addRow('boxes', boxRowHTML({}), 'boxrow');
 document.getElementById('clear-order').onclick = () => fillOrderForm(null);
+document.getElementById('search').oninput = renderOrders;
 document.getElementById('save-order').onclick = () => {
   const o = readOrderForm();
   if (!o.client) { alert('Укажите клиента'); return; }
